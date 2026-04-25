@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Spray Log">
+<title>Spray Log</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f2f2f7;color:#1c1c1e;min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
+  .topbar{background:#fff;border-bottom:0.5px solid #c6c6c8;padding:12px 16px 10px;padding-top:calc(12px + env(safe-area-inset-top));position:sticky;top:0;z-index:10}
+  .topbar h1{font-size:17px;font-weight:600;text-align:center;color:#1c1c1e}
+  .nav{display:flex;background:#fff;border-top:0.5px solid #c6c6c8;position:sticky;bottom:0;z-index:10;padding-bottom:env(safe-area-inset-bottom)}
+  .nav button{flex:1;padding:10px 4px 8px;font-size:11px;font-weight:500;border:none;background:transparent;color:#8e8e93;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+  .nav button.active{color:#007AFF}
+  .nav-icon{width:24px;height:24px;display:flex;align-items:center;justify-content:center}
+  .page{display:none;padding:12px 16px;padding-bottom:80px}
+  .page.active{display:block}
+  .card{background:#fff;border-radius:12px;padding:16px;margin-bottom:12px}
+  .card-title{font-size:13px;font-weight:600;color:#8e8e93;text-transform:uppercase;letter-spacing:0.3px;margin-bottom:12px}
+  label{display:block;font-size:15px;color:#1c1c1e;margin-bottom:6px;margin-top:14px}
+  label:first-of-type{margin-top:0}
+  input,select{width:100%;padding:11px 12px;font-size:16px;border:1px solid #c6c6c8;border-radius:10px;background:#fff;color:#1c1c1e;-webkit-appearance:none;appearance:none}
+  input:focus,select:focus{outline:none;border-color:#007AFF;box-shadow:0 0 0 3px rgba(0,122,255,0.15)}
+  .gps-row{display:flex;align-items:center;gap:8px;margin-bottom:14px;padding:10px 12px;background:#f2f2f7;border-radius:10px}
+  .gps-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+  .gps-green{background:#34c759}
+  .gps-gray{background:#c7c7cc}
+  .gps-red{background:#ff3b30}
+  #gps-status{font-size:13px;color:#8e8e93}
+  .wx-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+  .wx-box{background:#f2f2f7;border-radius:10px;padding:10px 12px}
+  .wx-label{font-size:11px;color:#8e8e93;font-weight:500}
+  .wx-val{font-size:18px;font-weight:600;color:#1c1c1e;margin-top:2px}
+  .btn-main{width:100%;padding:16px;font-size:17px;font-weight:600;border:none;border-radius:12px;cursor:pointer;margin-top:12px;transition:opacity .15s}
+  .btn-main:active{opacity:.8}
+  .btn-green{background:#34c759;color:#fff}
+  .btn-red{background:#ff3b30;color:#fff}
+  .btn-main:disabled{opacity:.5}
+  .session-card{background:#e8f9ee;border-radius:12px;padding:14px;margin-top:12px;border:1px solid #34c75930}
+  .session-label{font-size:12px;font-weight:600;color:#248a3d;text-transform:uppercase;letter-spacing:0.3px}
+  .session-info{font-size:14px;color:#1c1c1e;margin-top:4px}
+  .elapsed{font-size:28px;font-weight:700;color:#248a3d;margin-top:6px;font-variant-numeric:tabular-nums}
+  .status-msg{text-align:center;font-size:13px;color:#8e8e93;margin-top:8px;min-height:18px}
+  .filter-row{display:flex;gap:8px;margin-bottom:12px}
+  .filter-row select{flex:1;font-size:14px;padding:9px 10px}
+  .rec-card{background:#fff;border-radius:12px;padding:14px;margin-bottom:10px}
+  .rec-header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .rec-grower{font-size:15px;font-weight:600;color:#1c1c1e}
+  .rec-field{font-size:13px;color:#8e8e93;margin-top:2px}
+  .badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+  .badge-inv{background:#d1f0d9;color:#1a7a32}
+  .badge-uninv{background:#f2f2f7;color:#8e8e93}
+  .rec-meta{font-size:12px;color:#8e8e93;margin-top:6px}
+  .rec-wx{font-size:12px;color:#8e8e93;margin-top:4px;line-height:1.6}
+  .divider{border:none;border-top:0.5px solid #e5e5ea;margin:10px 0}
+  .inv-row{display:flex;align-items:center;gap:10px}
+  .inv-row span{font-size:14px;color:#8e8e93}
+  .toggle{position:relative;width:51px;height:31px;flex-shrink:0}
+  .toggle input{opacity:0;width:0;height:0}
+  .toggle-track{position:absolute;inset:0;background:#e9e9eb;border-radius:31px;cursor:pointer;transition:.2s}
+  .toggle-track:before{content:'';position:absolute;width:27px;height:27px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+  input:checked+.toggle-track{background:#34c759}
+  input:checked+.toggle-track:before{transform:translateX(20px)}
+  .export-btn{width:100%;padding:13px;font-size:16px;font-weight:600;border:1.5px solid #007AFF;border-radius:12px;cursor:pointer;background:#fff;color:#007AFF;margin-top:4px}
+  .export-btn:active{background:#f0f7ff}
+  .empty{text-align:center;padding:40px 16px;color:#8e8e93;font-size:15px}
+  .sum-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+  .sum-box{background:#fff;border-radius:12px;padding:14px}
+  .sum-num{font-size:26px;font-weight:700;color:#1c1c1e}
+  .sum-lbl{font-size:12px;color:#8e8e93;margin-top:2px}
+  .grower-row{background:#fff;border-radius:12px;padding:13px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+  .grower-name{font-size:15px;font-weight:600;color:#1c1c1e}
+  .grower-sub{font-size:12px;color:#8e8e93;margin-top:2px}
+  .grower-right{text-align:right}
+  .grower-hr{font-size:15px;font-weight:600;color:#1c1c1e}
+  .grower-inv{font-size:12px;color:#8e8e93;margin-top:2px}
+  .section-lbl{font-size:13px;font-weight:600;color:#8e8e93;text-transform:uppercase;letter-spacing:0.3px;margin-bottom:8px;margin-top:4px}
+</style>
+</head>
+<body>
+
+<div class="topbar"><h1>Spray Log</h1></div>
+
+<div id="page-log" class="page active">
+  <div class="card">
+    <div class="gps-row">
+      <div class="gps-dot gps-gray" id="gps-dot"></div>
+      <span id="gps-status">Acquiring GPS...</span>
+    </div>
+    <label>Grower name</label>
+    <input type="text" id="grower" placeholder="e.g. Smith Farms" autocomplete="off">
+    <label>Field name</label>
+    <input type="text" id="field" placeholder="e.g. North 40" autocomplete="off">
+    <label>Operation / task</label>
+    <input type="text" id="task" placeholder="e.g. Herbicide application" autocomplete="off">
+  </div>
+
+  <div id="wx-card" class="card" style="display:none">
+    <div class="card-title">Weather at start</div>
+    <div class="wx-grid" id="wx-grid"></div>
+  </div>
+
+  <div id="session-card" class="session-card" style="display:none">
+    <div class="session-label">Session active</div>
+    <div class="session-info" id="session-info"></div>
+    <div class="elapsed" id="elapsed">00:00:00</div>
+  </div>
+
+  <button id="main-btn" class="btn-main btn-green" onclick="handleMainBtn()">Start session</button>
+  <div class="status-msg" id="status-msg"></div>
+</div>
+
+<div id="page-records" class="page">
+  <div class="filter-row">
+    <select id="filter-grower" onchange="renderRecords()"><option value="">All growers</option></select>
+    <select id="filter-invoiced" onchange="renderRecords()">
+      <option value="">All</option>
+      <option value="false">Not invoiced</option>
+      <option value="true">Invoiced</option>
+    </select>
+  </div>
+  <div id="records-list"></div>
+  <button class="export-btn" onclick="exportCSV()">Export CSV</button>
+</div>
+
+<div id="page-summary" class="page">
+  <div class="sum-grid" id="sum-stats"></div>
+  <div class="section-lbl">By grower</div>
+  <div id="sum-growers"></div>
+  <div class="section-lbl" style="margin-top:12px">By task</div>
+  <div id="sum-tasks"></div>
+</div>
+
+<div class="nav">
+  <button id="nav-log" class="active" onclick="showPage('log',this)">
+    <div class="nav-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+    </div>
+    Log
+  </button>
+  <button id="nav-records" onclick="showPage('records',this)">
+    <div class="nav-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+    </div>
+    Records
+  </button>
+  <button id="nav-summary" onclick="showPage('summary',this)">
+    <div class="nav-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    </div>
+    Summary
+  </button>
+</div>
+
+<script>
+var records = JSON.parse(localStorage.getItem('sprayRecords')||'[]');
+var activeSession = JSON.parse(localStorage.getItem('activeSession')||'null');
+var gpsCoords = null;
+var elapsedTimer = null;
+
+function save(){localStorage.setItem('sprayRecords',JSON.stringify(records));}
+function saveSession(){localStorage.setItem('activeSession',JSON.stringify(activeSession));}
+
+function showPage(p, btn){
+  document.querySelectorAll('.page').forEach(function(el){el.classList.remove('active');});
+  document.querySelectorAll('.nav button').forEach(function(el){el.classList.remove('active');});
+  document.getElementById('page-'+p).classList.add('active');
+  if(btn) btn.classList.add('active');
+  if(p==='records') renderRecords();
+  if(p==='summary') renderSummary();
+}
+
+function getGPS(){
+  if(!navigator.geolocation){
+    document.getElementById('gps-status').textContent='GPS not supported';
+    return;
+  }
+  navigator.geolocation.watchPosition(function(pos){
+    gpsCoords={lat:pos.coords.latitude,lon:pos.coords.longitude};
+    document.getElementById('gps-dot').className='gps-dot gps-green';
+    document.getElementById('gps-status').textContent='GPS locked \u2014 '+gpsCoords.lat.toFixed(4)+', '+gpsCoords.lon.toFixed(4);
+  },function(err){
+    document.getElementById('gps-dot').className='gps-dot gps-red';
+    document.getElementById('gps-status').textContent='GPS unavailable \u2014 allow location access';
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+}
+
+async function fetchWeather(lat,lon){
+  var url='https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&forecast_days=1';
+  var res=await fetch(url);
+  var data=await res.json();
+  var c=data.current;
+  return{temp:Math.round(c.temperature_2m),rh:Math.round(c.relative_humidity_2m),wind:Math.round(c.wind_speed_10m),dir:degToCard(c.wind_direction_10m),dirDeg:Math.round(c.wind_direction_10m)};
+}
+
+function degToCard(d){
+  var dirs=['N','NE','E','SE','S','SW','W','NW'];
+  return dirs[Math.round(d/45)%8];
+}
+
+function showWxCard(wx){
+  document.getElementById('wx-card').style.display='block';
+  document.getElementById('wx-grid').innerHTML=
+    '<div class="wx-box"><div class="wx-label">Temperature</div><div class="wx-val">'+wx.temp+'\u00b0F</div></div>'+
+    '<div class="wx-box"><div class="wx-label">Humidity</div><div class="wx-val">'+wx.rh+'%</div></div>'+
+    '<div class="wx-box"><div class="wx-label">Wind speed</div><div class="wx-val">'+wx.wind+' mph</div></div>'+
+    '<div class="wx-box"><div class="wx-label">Wind dir</div><div class="wx-val">'+wx.dir+' ('+wx.dirDeg+'\u00b0)</div></div>';
+}
+
+function setStatus(msg, dur){
+  var el=document.getElementById('status-msg');
+  el.textContent=msg;
+  if(dur) setTimeout(function(){el.textContent='';},dur);
+}
+
+async function handleMainBtn(){
+  var btn=document.getElementById('main-btn');
+  if(!activeSession){
+    var grower=document.getElementById('grower').value.trim();
+    var field=document.getElementById('field').value.trim();
+    var task=document.getElementById('task').value.trim();
+    if(!grower||!field||!task){setStatus('Please fill in all three fields.');return;}
+    if(!gpsCoords){setStatus('Waiting for GPS \u2014 please allow location access.');return;}
+    btn.disabled=true;btn.textContent='Fetching weather\u2026';setStatus('');
+    try{
+      var wx=await fetchWeather(gpsCoords.lat,gpsCoords.lon);
+      var now=new Date();
+      activeSession={grower:grower,field:field,task:task,lat:gpsCoords.lat,lon:gpsCoords.lon,startTime:now.toISOString(),startWx:wx};
+      saveSession();
+      showWxCard(wx);
+      document.getElementById('session-card').style.display='block';
+      document.getElementById('session-info').textContent=grower+' \u2014 '+field+' \u2014 '+task;
+      btn.className='btn-main btn-red';btn.textContent='End session';btn.disabled=false;
+      startElapsed(now);
+    }catch(e){
+      btn.disabled=false;btn.textContent='Start session';
+      setStatus('Weather fetch failed. Check connection.');
+    }
+  } else {
+    btn.disabled=true;btn.textContent='Saving\u2026';
+    try{
+      var endWx=await fetchWeather(activeSession.lat,activeSession.lon);
+      var endTime=new Date();
+      var durMin=Math.round((endTime-new Date(activeSession.startTime))/60000);
+      var rec={id:Date.now(),grower:activeSession.grower,field:activeSession.field,task:activeSession.task,lat:activeSession.lat,lon:activeSession.lon,startTime:activeSession.startTime,endTime:endTime.toISOString(),durationMin:durMin,startWx:activeSession.startWx,endWx:endWx,invoiced:false};
+      records.unshift(rec);save();
+      localStorage.removeItem('activeSession');activeSession=null;
+      clearInterval(elapsedTimer);
+      document.getElementById('wx-card').style.display='none';
+      document.getElementById('session-card').style.display='none';
+      document.getElementById('grower').value='';
+      document.getElementById('field').value='';
+      document.getElementById('task').value='';
+      btn.className='btn-main btn-green';btn.textContent='Start session';btn.disabled=false;
+      setStatus('Session saved \u2014 '+durMin+' min recorded.',5000);
+    }catch(e){
+      btn.disabled=false;btn.textContent='End session';
+      setStatus('Weather fetch failed. Check connection.');
+    }
+  }
+}
+
+function startElapsed(start){
+  clearInterval(elapsedTimer);
+  function tick(){
+    var diff=Math.floor((Date.now()-new Date(start).getTime())/1000);
+    var h=Math.floor(diff/3600);var m=Math.floor((diff%3600)/60);var s=diff%60;
+    var el=document.getElementById('elapsed');
+    if(el) el.textContent=(h<10?'0':'')+h+':'+(m<10?'0':'')+m+':'+(s<10?'0':'')+s;
+  }
+  tick();elapsedTimer=setInterval(tick,1000);
+}
+
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function renderRecords(){
+  var fg=document.getElementById('filter-grower').value;
+  var fi=document.getElementById('filter-invoiced').value;
+  var growers=[...new Set(records.map(function(r){return r.grower;}))];
+  var sel=document.getElementById('filter-grower');
+  var cur=sel.value;
+  sel.innerHTML='<option value="">All growers</option>'+growers.map(function(g){return'<option value="'+esc(g)+'"'+(g===cur?' selected':'')+'>'+esc(g)+'</option>';}).join('');
+  var filtered=records.filter(function(r){
+    if(fg&&r.grower!==fg)return false;
+    if(fi!==''&&String(r.invoiced)!==fi)return false;
+    return true;
+  });
+  var el=document.getElementById('records-list');
+  if(!filtered.length){el.innerHTML='<div class="empty">No records found</div>';return;}
+  el.innerHTML=filtered.map(function(r){
+    var st=new Date(r.startTime);
+    var et=new Date(r.endTime);
+    var dateStr=st.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+    var startStr=st.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+    var endStr=et.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+    return '<div class="rec-card">'+
+      '<div class="rec-header">'+
+      '<div><div class="rec-grower">'+esc(r.grower)+'</div><div class="rec-field">'+esc(r.field)+' &mdash; '+esc(r.task)+'</div></div>'+
+      '<span class="badge '+(r.invoiced?'badge-inv':'badge-uninv')+'">'+(r.invoiced?'Invoiced':'Pending')+'</span>'+
+      '</div>'+
+      '<div class="rec-meta">'+dateStr+' &bull; '+startStr+' &ndash; '+endStr+' &bull; '+r.durationMin+' min</div>'+
+      '<div class="rec-wx">Start: '+r.startWx.temp+'\u00b0F &bull; '+r.startWx.wind+' mph '+r.startWx.dir+' &bull; RH '+r.startWx.rh+'%'+
+      (r.endWx?' &nbsp;|&nbsp; End: '+r.endWx.temp+'\u00b0F &bull; '+r.endWx.wind+' mph '+r.endWx.dir+' &bull; RH '+r.endWx.rh+'%':'')+
+      '</div>'+
+      '<div class="divider"></div>'+
+      '<div class="inv-row">'+
+      '<label class="toggle"><input type="checkbox"'+(r.invoiced?' checked':'')+' onchange="toggleInvoice('+r.id+',this.checked)"><span class="toggle-track"></span></label>'+
+      '<span>Mark as invoiced</span>'+
+      '</div></div>';
+  }).join('');
+}
+
+function toggleInvoice(id,val){
+  var r=records.find(function(x){return x.id===id;});
+  if(r){r.invoiced=val;save();renderRecords();}
+}
+
+function renderSummary(){
+  var total=records.length;
+  var invoiced=records.filter(function(r){return r.invoiced;}).length;
+  var totalMin=records.reduce(function(a,r){return a+(r.durationMin||0);},0);
+  document.getElementById('sum-stats').innerHTML=
+    '<div class="sum-box"><div class="sum-num">'+total+'</div><div class="sum-lbl">Total sessions</div></div>'+
+    '<div class="sum-box"><div class="sum-num">'+invoiced+'</div><div class="sum-lbl">Invoiced</div></div>'+
+    '<div class="sum-box"><div class="sum-num">'+(total-invoiced)+'</div><div class="sum-lbl">Pending invoice</div></div>'+
+    '<div class="sum-box"><div class="sum-num">'+((totalMin/60).toFixed(1))+'h</div><div class="sum-lbl">Total time</div></div>';
+  var byGrower={};
+  records.forEach(function(r){
+    if(!byGrower[r.grower])byGrower[r.grower]={sessions:0,min:0,invoiced:0};
+    byGrower[r.grower].sessions++;byGrower[r.grower].min+=r.durationMin||0;
+    if(r.invoiced)byGrower[r.grower].invoiced++;
+  });
+  var gEl=document.getElementById('sum-growers');
+  var gKeys=Object.keys(byGrower);
+  gEl.innerHTML=gKeys.length?gKeys.map(function(g){
+    var d=byGrower[g];
+    return '<div class="grower-row">'+
+      '<div><div class="grower-name">'+esc(g)+'</div><div class="grower-sub">'+d.sessions+' sessions &bull; '+(d.sessions-d.invoiced)+' pending</div></div>'+
+      '<div class="grower-right"><div class="grower-hr">'+((d.min/60).toFixed(1))+'h</div><div class="grower-inv">'+d.invoiced+' invoiced</div></div>'+
+      '</div>';
+  }).join(''):'<div class="empty" style="padding:16px">No data yet</div>';
+  var byTask={};
+  records.forEach(function(r){
+    if(!byTask[r.task])byTask[r.task]={sessions:0,min:0};
+    byTask[r.task].sessions++;byTask[r.task].min+=r.durationMin||0;
+  });
+  var tEl=document.getElementById('sum-tasks');
+  var tKeys=Object.keys(byTask);
+  tEl.innerHTML=tKeys.length?tKeys.map(function(t){
+    var d=byTask[t];
+    return '<div class="grower-row">'+
+      '<div><div class="grower-name">'+esc(t)+'</div><div class="grower-sub">'+d.sessions+' sessions</div></div>'+
+      '<div class="grower-right"><div class="grower-hr">'+((d.min/60).toFixed(1))+'h</div></div>'+
+      '</div>';
+  }).join(''):'<div class="empty" style="padding:16px">No data yet</div>';
+}
+
+function exportCSV(){
+  if(!records.length){alert('No records to export.');return;}
+  var header='Date,Start Time,End Time,Duration (min),Grower,Field,Task,Start Temp (F),Start Wind (mph),Start Wind Dir,Start RH (%),End Temp (F),End Wind (mph),End Wind Dir,End RH (%),Latitude,Longitude,Invoiced';
+  var rows=records.map(function(r){
+    var st=new Date(r.startTime);var et=new Date(r.endTime);
+    return[st.toLocaleDateString('en-US'),st.toLocaleTimeString('en-US'),et.toLocaleTimeString('en-US'),r.durationMin,'"'+r.grower+'"','"'+r.field+'"','"'+r.task+'"',r.startWx.temp,r.startWx.wind,r.startWx.dir,r.startWx.rh,r.endWx?r.endWx.temp:'',r.endWx?r.endWx.wind:'',r.endWx?r.endWx.dir:'',r.endWx?r.endWx.rh:'',r.lat.toFixed(5),r.lon.toFixed(5),r.invoiced?'Yes':'No'].join(',');
+  });
+  var csv=header+'\n'+rows.join('\n');
+  var blob=new Blob([csv],{type:'text/csv'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='spray_records_'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+}
+
+getGPS();
+if(activeSession){
+  document.getElementById('grower').value=activeSession.grower;
+  document.getElementById('field').value=activeSession.field;
+  document.getElementById('task').value=activeSession.task;
+  if(activeSession.startWx)showWxCard(activeSession.startWx);
+  document.getElementById('session-card').style.display='block';
+  document.getElementById('session-info').textContent=activeSession.grower+' \u2014 '+activeSession.field+' \u2014 '+activeSession.task;
+  document.getElementById('main-btn').className='btn-main btn-red';
+  document.getElementById('main-btn').textContent='End session';
+  startElapsed(new Date(activeSession.startTime));
+}
+</script>
+</body>
+</html>
